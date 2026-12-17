@@ -40,7 +40,7 @@ export function setCharTimeline(
       .fromTo(
         charScrollState,
         { progress: 0 },
-        { progress: 0.22, duration: 1, ease: "none" },
+        { progress: 0.25, duration: 1, ease: "none" },
         0
       )
       .fromTo(".character-model", { x: 0 }, { x: "-25%", duration: 1 }, 0)
@@ -51,7 +51,7 @@ export function setCharTimeline(
     tl2
       .to(
         charScrollState,
-        { progress: 0.68, duration: 6, delay: 1, ease: "none" },
+        { progress: 0.72, duration: 6, delay: 1, ease: "none" },
         0
       )
       .to(".about-section", { y: "30%", duration: 6 }, 0)
@@ -59,7 +59,7 @@ export function setCharTimeline(
       .fromTo(
         ".character-model",
         { pointerEvents: "inherit" },
-        { pointerEvents: "none", x: "-12%", delay: 2, duration: 5 },
+        { pointerEvents: "none", x: "-2%", delay: 2, duration: 5 },
         0
       )
       .fromTo(
@@ -78,13 +78,13 @@ export function setCharTimeline(
     tl3
       .to(
         charScrollState,
-        { progress: 1, duration: 3, delay: 0.5, ease: "none" },
+        { progress: 1, duration: 2.5, delay: 0, ease: "none" },
         0
       )
       .fromTo(
         ".character-model",
         { y: "0%" },
-        { y: "-100%", duration: 4, ease: "none", delay: 1 },
+        { y: "-100%", duration: 3, ease: "none", delay: 2 },
         0
       )
       .fromTo(".whatIDO", { y: 0 }, { y: "15%", duration: 2 }, 0);
