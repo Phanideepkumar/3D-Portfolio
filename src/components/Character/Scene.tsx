@@ -4,21 +4,31 @@ import { useLoading } from "../../context/LoadingProvider";
 import { setAllTimeline, setCharTimeline } from "../utils/GsapScroll";
 import { charScrollState } from "./scrollState";
 
-const HERO_COUNT = 80;
-const SCROLL_COUNT = 80;
+const HERO_W = 440;
+const HERO_H = 440;
+const HERO_COLS = 8;
+const HERO_PER_SHEET = 40;
+const HERO_SHEETS = 3;
 
-// Directional anchor frames in hero/ (0..79, sampled every 3rd frame of vid2)
+const SCROLL_COUNT = 120;
+const SCROLL_W = 380;
+const SCROLL_H = 675;
+const SCROLL_COLS = 8;
+const SCROLL_PER_SHEET = 24;
+const SCROLL_SHEETS = 5;
+
+// Directional anchor frames in hero (0..119, sampled every 2nd frame of vid2)
 // Ordered clockwise by atan2(dy, dx) from -PI to +PI
 const DIRECTION_STOPS: Array<{ angle: number; frame: number }> = [
-  { angle: -Math.PI, frame: 16 },       // Left
-  { angle: -0.75 * Math.PI, frame: 68 }, // Up-Left
-  { angle: -0.5 * Math.PI, frame: 60 },  // Up
-  { angle: -0.25 * Math.PI, frame: 52 }, // Up-Right
-  { angle: 0, frame: 40 },               // Right
-  { angle: 0.25 * Math.PI, frame: 34 },  // Down-Right
-  { angle: 0.5 * Math.PI, frame: 28 },   // Down
-  { angle: 0.75 * Math.PI, frame: 22 },  // Down-Left
-  { angle: Math.PI, frame: 16 },         // Left (wrap)
+  { angle: -Math.PI, frame: 24 },        // Left
+  { angle: -0.75 * Math.PI, frame: 102 }, // Up-Left
+  { angle: -0.5 * Math.PI, frame: 90 },   // Up
+  { angle: -0.25 * Math.PI, frame: 78 },  // Up-Right
+  { angle: 0, frame: 60 },                // Right
+  { angle: 0.25 * Math.PI, frame: 51 },   // Down-Right
+  { angle: 0.5 * Math.PI, frame: 42 },    // Down
+  { angle: 0.75 * Math.PI, frame: 33 },   // Down-Left
+  { angle: Math.PI, frame: 24 },          // Left (wrap)
 ];
 
 function clamp(v: number, min: number, max: number) {
@@ -45,34 +55,50 @@ function getDirectionalFrames(angle: number): {
   return { frameA: 0, frameB: 0, t: 0 };
 }
 
-function drawCover(
+function drawSpriteCover(
   ctx: CanvasRenderingContext2D,
-  img: HTMLImageElement,
-  w: number,
-  h: number,
-  alpha: number
+  sheets: HTMLImageElement[],
+  frameIdx: number,
+  fw: number,
+  fh: number,
+  cols: number,
+  perSheet: number,
+  cw: number,
+  ch: number,
+  alpha: number,
+  yBias = 0.42
 ) {
-  if (!img.complete || img.naturalWidth === 0 || alpha <= 0.005) return;
-  const imgAspect = img.naturalWidth / img.naturalHeight;
-  const canvasAspect = w / h;
-  let drawW = w;
-  let drawH = h;
+  if (alpha <= 0.005) return;
+  const sheetIdx = Math.floor(frameIdx / perSheet);
+  const sheet = sheets[sheetIdx];
+  if (!sheet || !sheet.complete || sheet.naturalWidth === 0) return;
+
+  const localIdx = frameIdx % perSheet;
+  const row = Math.floor(localIdx / cols);
+  const col = localIdx % cols;
+  const sx = col * fw;
+  const sy = row * fh;
+
+  const imgAspect = fw / fh;
+  const canvasAspect = cw / ch;
+  let drawW = cw;
+  let drawH = ch;
   let offsetX = 0;
   let offsetY = 0;
 
   if (imgAspect > canvasAspect) {
-    drawH = h;
-    drawW = h * imgAspect;
-    offsetX = (w - drawW) / 2;
+    drawW = cw;
+    drawH = cw / imgAspect;
+    offsetY = (ch - drawH) * yBias;
   } else {
-    drawW = w;
-    drawH = w / imgAspect;
-    offsetY = (h - drawH) * 0.35;
+    drawH = ch;
+    drawW = ch * imgAspect;
+    offsetX = (cw - drawW) / 2;
   }
 
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+  ctx.drawImage(sheet, sx, sy, fw, fh, offsetX, offsetY, drawW, drawH);
   ctx.restore();
 }
 
@@ -91,11 +117,10 @@ const Scene = () => {
     let disposed = false;
     let rafId = 0;
 
-    // Preload hero & scroll WebP frames
-    const heroFrames: HTMLImageElement[] = new Array(HERO_COUNT);
-    const scrollFrames: HTMLImageElement[] = new Array(SCROLL_COUNT);
-    const totalFrames = HERO_COUNT + SCROLL_COUNT;
-    let loadedFrames = 0;
+    const heroSheets: HTMLImageElement[] = new Array(HERO_SHEETS);
+    const scrollSheets: HTMLImageElement[] = new Array(SCROLL_SHEETS);
+    const totalSheets = HERO_SHEETS + SCROLL_SHEETS;
+    let loadedSheets = 0;
     let timelineInitialized = false;
 
     const initTimelinesOnce = () => {
@@ -103,42 +128,44 @@ const Scene = () => {
       timelineInitialized = true;
       gsap.to(".character-rim", {
         opacity: 1,
-        duration: 1.4,
+        duration: 1.2,
         ease: "power2.out",
       });
       setCharTimeline(null, null);
       setAllTimeline();
     };
 
-    const onFrameDone = () => {
+    const onSheetDone = () => {
       if (disposed) return;
-      loadedFrames += 1;
-      const pct = Math.min(100, Math.round((loadedFrames / totalFrames) * 100));
+      loadedSheets += 1;
+      const pct = Math.min(
+        100,
+        Math.round((loadedSheets / totalSheets) * 100)
+      );
       setLoading(pct);
-      if (loadedFrames >= totalFrames) {
+      if (loadedSheets >= totalSheets) {
         initTimelinesOnce();
       }
     };
 
-    const loadSeq = (
-      arr: HTMLImageElement[],
-      count: number,
-      basePath: string
-    ) => {
-      for (let i = 0; i < count; i++) {
-        const img = new Image();
-        img.decoding = "async";
-        img.onload = onFrameDone;
-        img.onerror = onFrameDone;
-        img.src = `${basePath}/f${String(i).padStart(3, "0")}.webp`;
-        arr[i] = img;
-      }
-    };
+    for (let i = 0; i < HERO_SHEETS; i++) {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = onSheetDone;
+      img.onerror = onSheetDone;
+      img.src = `/frames/hero_${i}.webp`;
+      heroSheets[i] = img;
+    }
 
-    loadSeq(heroFrames, HERO_COUNT, "/frames/hero");
-    loadSeq(scrollFrames, SCROLL_COUNT, "/frames/scroll");
+    for (let i = 0; i < SCROLL_SHEETS; i++) {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = onSheetDone;
+      img.onerror = onSheetDone;
+      img.src = `/frames/scroll_${i}.webp`;
+      scrollSheets[i] = img;
+    }
 
-    // Safety fallback so loader never stalls on slow connections
     const fallbackTimer = window.setTimeout(() => {
       if (!disposed) {
         setLoading(100);
@@ -146,15 +173,14 @@ const Scene = () => {
       }
     }, 3500);
 
-    // Canvas sizing
     let width = 520;
-    let height = 640;
+    let height = 660;
     const updateSize = () => {
       const parent = containerRef.current;
-      const maxW = parent ? Math.min(parent.clientWidth * 0.48, 540) : 520;
-      const maxH = parent ? Math.min(parent.clientHeight * 0.92, 660) : 640;
-      width = Math.max(300, Math.round(maxW));
-      height = Math.max(360, Math.round(maxH));
+      const maxW = parent ? Math.min(parent.clientWidth * 0.52, 560) : 520;
+      const maxH = parent ? Math.min(parent.clientHeight * 0.96, 700) : 660;
+      width = Math.max(320, Math.round(maxW));
+      height = Math.max(400, Math.round(maxH));
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
@@ -165,7 +191,7 @@ const Scene = () => {
     updateSize();
     window.addEventListener("resize", updateSize);
 
-    // Spring-damped cursor state
+    // Snappy spring-damped cursor state
     let targetX = 0;
     let targetY = 0;
     let curX = 0;
@@ -173,12 +199,12 @@ const Scene = () => {
 
     const onMouseMove = (e: MouseEvent) => {
       targetX = clamp(
-        (e.clientX - window.innerWidth / 2) / (window.innerWidth * 0.38),
+        (e.clientX - window.innerWidth / 2) / (window.innerWidth * 0.35),
         -1,
         1
       );
       targetY = clamp(
-        (e.clientY - window.innerHeight / 2) / (window.innerHeight * 0.38),
+        (e.clientY - window.innerHeight / 2) / (window.innerHeight * 0.35),
         -1,
         1
       );
@@ -193,12 +219,12 @@ const Scene = () => {
       if (e.touches.length > 0) {
         const t = e.touches[0];
         targetX = clamp(
-          (t.clientX - window.innerWidth / 2) / (window.innerWidth * 0.38),
+          (t.clientX - window.innerWidth / 2) / (window.innerWidth * 0.35),
           -1,
           1
         );
         targetY = clamp(
-          (t.clientY - window.innerHeight / 2) / (window.innerHeight * 0.38),
+          (t.clientY - window.innerHeight / 2) / (window.innerHeight * 0.35),
           -1,
           1
         );
@@ -216,8 +242,7 @@ const Scene = () => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
-      // Smooth exponential spring toward cursor target
-      const smooth = 1 - Math.exp(-dt * 8.5);
+      const smooth = 1 - Math.exp(-dt * 14);
       curX += (targetX - curX) * smooth;
       curY += (targetY - curY) * smooth;
 
@@ -227,84 +252,139 @@ const Scene = () => {
 
       const drawHeroLayer = (layerAlpha: number) => {
         if (layerAlpha <= 0.005) return;
-        const centerImg = heroFrames[0];
         const dist = Math.hypot(curX, curY);
-        const dirStrength = clamp((dist - 0.08) / 0.65, 0, 1);
+        const dirStrength = clamp((dist - 0.06) / 0.62, 0, 1);
 
         if (dirStrength <= 0.01) {
-          if (centerImg) drawCover(ctx, centerImg, width, height, layerAlpha);
+          drawSpriteCover(
+            ctx,
+            heroSheets,
+            0,
+            HERO_W,
+            HERO_H,
+            HERO_COLS,
+            HERO_PER_SHEET,
+            width,
+            height,
+            layerAlpha,
+            0.48
+          );
         } else {
           const angle = Math.atan2(curY, curX);
           const { frameA, frameB, t } = getDirectionalFrames(angle);
-          if (centerImg) {
-            drawCover(
+
+          drawSpriteCover(
+            ctx,
+            heroSheets,
+            0,
+            HERO_W,
+            HERO_H,
+            HERO_COLS,
+            HERO_PER_SHEET,
+            width,
+            height,
+            layerAlpha * (1 - dirStrength),
+            0.48
+          );
+          drawSpriteCover(
+            ctx,
+            heroSheets,
+            frameA,
+            HERO_W,
+            HERO_H,
+            HERO_COLS,
+            HERO_PER_SHEET,
+            width,
+            height,
+            layerAlpha * dirStrength * (1 - t),
+            0.48
+          );
+          if (frameB !== frameA) {
+            drawSpriteCover(
               ctx,
-              centerImg,
+              heroSheets,
+              frameB,
+              HERO_W,
+              HERO_H,
+              HERO_COLS,
+              HERO_PER_SHEET,
               width,
               height,
-              layerAlpha * (1 - dirStrength)
+              layerAlpha * dirStrength * t,
+              0.48
             );
-          }
-          const imgA = heroFrames[frameA];
-          const imgB = heroFrames[frameB];
-          if (imgA) {
-            drawCover(
-              ctx,
-              imgA,
-              width,
-              height,
-              layerAlpha * dirStrength * (1 - t)
-            );
-          }
-          if (imgB && frameB !== frameA) {
-            drawCover(ctx, imgB, width, height, layerAlpha * dirStrength * t);
           }
         }
       };
 
       const drawScrollLayer = (layerAlpha: number, p: number) => {
         if (layerAlpha <= 0.005) return;
-        const exactIdx = clamp(p, 0, 1) * (SCROLL_COUNT - 1);
+        let exactIdx = clamp(p, 0, 1) * (SCROLL_COUNT - 1);
+
+        // Live typing motion while resting in the desk-typing range (What I Do)
+        if (p >= 0.25 && p <= 0.72) {
+          const typingOsc = Math.sin(now * 0.006) * 4;
+          exactIdx = clamp(exactIdx + typingOsc, 24, 74);
+        }
+
         const idxA = Math.floor(exactIdx);
         const idxB = Math.min(SCROLL_COUNT - 1, idxA + 1);
         const frac = exactIdx - idxA;
 
-        const imgA = scrollFrames[idxA];
-        const imgB = scrollFrames[idxB];
-        if (imgA) drawCover(ctx, imgA, width, height, layerAlpha * (1 - frac));
-        if (imgB && idxB !== idxA) {
-          drawCover(ctx, imgB, width, height, layerAlpha * frac);
+        drawSpriteCover(
+          ctx,
+          scrollSheets,
+          idxA,
+          SCROLL_W,
+          SCROLL_H,
+          SCROLL_COLS,
+          SCROLL_PER_SHEET,
+          width,
+          height,
+          layerAlpha * (1 - frac),
+          0.5
+        );
+        if (idxB !== idxA) {
+          drawSpriteCover(
+            ctx,
+            scrollSheets,
+            idxB,
+            SCROLL_W,
+            SCROLL_H,
+            SCROLL_COLS,
+            SCROLL_PER_SHEET,
+            width,
+            height,
+            layerAlpha * frac,
+            0.5
+          );
         }
       };
 
       if (scrollP <= 0.005) {
         drawHeroLayer(1);
-      } else if (scrollP < 0.045) {
-        const cross = (scrollP - 0.005) / 0.04;
-        drawHeroLayer(1 - cross);
-        drawScrollLayer(cross, scrollP);
+      } else if (scrollP < 0.035) {
+        // Quick fade-out of hero portrait -> fade-in of desk scene (avoids double-exposure)
+        const p = (scrollP - 0.005) / 0.03;
+        if (p < 0.5) {
+          drawHeroLayer(1 - p * 2);
+        } else {
+          drawScrollLayer((p - 0.5) * 2, scrollP);
+        }
       } else {
         drawScrollLayer(1, scrollP);
       }
 
-      // Soft elliptical vignette mask so edges melt smoothly into #0b080c
+      // Soft bottom-edge fade aligned to the drawn portrait/desk bottom
       ctx.save();
       ctx.globalCompositeOperation = "destination-in";
-      const cx = width / 2;
-      const cy = height * 0.48;
-      const rx = width * 0.5;
-      const ry = height * 0.52;
-      ctx.translate(cx, cy);
-      ctx.scale(1, ry / rx);
-      const grad = ctx.createRadialGradient(0, 0, rx * 0.46, 0, 0, rx * 0.98);
-      grad.addColorStop(0, "rgba(0,0,0,1)");
-      grad.addColorStop(0.65, "rgba(0,0,0,0.88)");
-      grad.addColorStop(0.88, "rgba(0,0,0,0.28)");
-      grad.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(0, 0, rx, 0, Math.PI * 2);
-      ctx.fill();
+      const imgBottom = scrollP < 0.02 ? height * 0.48 + width * 0.5 : height;
+      const fadeStart = Math.max(0, imgBottom - height * 0.16);
+      const fadeGrad = ctx.createLinearGradient(0, fadeStart, 0, imgBottom);
+      fadeGrad.addColorStop(0, "rgba(0,0,0,1)");
+      fadeGrad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = fadeGrad;
+      ctx.fillRect(0, 0, width, height);
       ctx.restore();
 
       rafId = requestAnimationFrame(render);
