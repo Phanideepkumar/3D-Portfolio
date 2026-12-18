@@ -4,8 +4,6 @@ import { useLoading } from "../../context/LoadingProvider";
 import { setAllTimeline, setCharTimeline } from "../utils/GsapScroll";
 import { charScrollState } from "./scrollState";
 import {
-  BLINK_FULL_FRAME,
-  BLINK_HALF_FRAME,
   HERO_POSES,
   HERO_SHEETS_COUNT,
 } from "./heroPoses";
@@ -260,17 +258,9 @@ const Scene = () => {
         }
         heroBlend = Math.min(1, heroBlend + dt * 18); // ~55ms smooth 60fps micro-blend
 
-        // Slow natural eye blink every 2 seconds when looking forward/about
-        let drawFrame = activeHeroFrame;
-        let isBlinking = false;
-        if (activeHeroFrame === 0) {
-          const blinkPhase = now % 2200;
-          if (blinkPhase < 80) { drawFrame = BLINK_HALF_FRAME; isBlinking = true; }
-          else if (blinkPhase < 200) { drawFrame = BLINK_FULL_FRAME; isBlinking = true; }
-          else if (blinkPhase < 290) { drawFrame = BLINK_HALF_FRAME; isBlinking = true; }
-        }
+        const drawFrame = activeHeroFrame;
 
-        if (!isBlinking && heroBlend < 0.98 && prevHeroFrame !== activeHeroFrame) {
+        if (heroBlend < 0.98 && prevHeroFrame !== activeHeroFrame) {
           drawSpriteCover(
             ctx,
             heroSheets,
