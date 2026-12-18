@@ -43,7 +43,7 @@ export function setCharTimeline(
         { progress: 0.25, duration: 1, ease: "none" },
         0
       )
-      .fromTo(".character-model", { x: 0 }, { x: "-25%", duration: 1 }, 0)
+      .fromTo(".character-model", { x: 0 }, { x: "-26%", duration: 1 }, 0)
       .to(".landing-container", { opacity: 0, duration: 0.4 }, 0)
       .to(".landing-container", { y: "40%", duration: 0.8 }, 0)
       .fromTo(".about-me", { y: "-50%" }, { y: "0%" }, 0);
@@ -59,7 +59,7 @@ export function setCharTimeline(
       .fromTo(
         ".character-model",
         { pointerEvents: "inherit" },
-        { pointerEvents: "none", x: "-2%", delay: 2, duration: 5 },
+        { pointerEvents: "none", x: "-5%", delay: 2, duration: 5 },
         0
       )
       .fromTo(
@@ -71,20 +71,20 @@ export function setCharTimeline(
       .fromTo(
         ".character-rim",
         { opacity: 1, scaleX: 1.4 },
-        { opacity: 0, scale: 0, y: "-70%", duration: 5, delay: 2 },
+        { opacity: 0.6, scale: 0.95, y: "-10%", duration: 5, delay: 2 },
         0.3
       );
 
     tl3
       .to(
         charScrollState,
-        { progress: 1, duration: 2.5, delay: 0, ease: "none" },
+        { progress: 1, duration: 2.0, delay: 0, ease: "none" },
         0
       )
       .fromTo(
         ".character-model",
-        { y: "0%" },
-        { y: "-100%", duration: 3, ease: "none", delay: 2 },
+        { y: "0%", opacity: 1 },
+        { y: "-85%", opacity: 0, duration: 2.8, ease: "power1.in", delay: 1.5 },
         0
       )
       .fromTo(".whatIDO", { y: 0 }, { y: "15%", duration: 2 }, 0);
