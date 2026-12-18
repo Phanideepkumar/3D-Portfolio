@@ -9,8 +9,8 @@ gsap.registerPlugin(useGSAP);
 const projects = [
   {
     title: "ToneFit",
-    category: "AI Personal Stylist & Skin-Tone Analyzer",
-    tools: "React, TypeScript, ToneNet V13, AI Stylist, Wardrobe Closet",
+    category: "AI Personal Color & Fashion App",
+    tools: "Flutter, Riverpod, TensorFlow Lite (MobileNetV3), Supabase, Gemini & Groq APIs",
     image: "/images/tonefit.png",
     video: "tonefit.webm",
     link: "https://web-sepia-sigma-17.vercel.app",
@@ -30,13 +30,6 @@ const projects = [
     image: "/images/campus-connect.png",
     video: "campus-connect.webm",
     link: "https://401-capstone-project.vercel.app",
-  },
-  {
-    title: "ToneFitV1",
-    category: "AI Personal Color & Fashion App",
-    tools: "Flutter, Riverpod, TensorFlow Lite (MobileNetV3), Supabase, Gemini & Groq APIs",
-    image: "/images/tonefit.png",
-    link: "https://web-sepia-sigma-17.vercel.app",
   },
 ];
 
